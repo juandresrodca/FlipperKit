@@ -90,8 +90,8 @@ cost backup time and bytes; they do not change where an artifact lives.
 directories are mirrored too. Narrow it when you only want captures:
 
 ```bash
-flipperkit backup --port COM3 --root /ext/nfc --dest ./backups
-flipperkit backup --port COM3 --root /ext/subghz --dest ./backups
+flipperkit backup ./backups --port COM3 --root /ext/nfc
+flipperkit backup ./backups --port COM3 --root /ext/subghz
 ```
 
 ## File formats
@@ -144,7 +144,7 @@ serial is the untested half.
 ```bash
 flipperkit devices
 flipperkit info --port <your port>
-flipperkit backup --port <your port> --root /ext/nfc --dest ./test-backup
+flipperkit backup ./test-backup --port <your port> --root /ext/nfc
 ```
 
 …and open an issue with the firmware name and version from `flipperkit info`, whether

@@ -11,6 +11,14 @@ patch releases will not.
 
 ### Fixed
 
+- **The `backup` examples in `docs/compatibility.md` could not run.** All three
+  passed the destination as `--dest`, but `backup` takes it as a required
+  positional argument and has no such option, so each line failed with an
+  unknown-option error before opening the serial port. They now use the
+  positional-first form the README, `docs/recipes.md` and the CLI's own example
+  already used
+  ([#23](https://github.com/juandresrodca/FlipperKit/issues/23)).
+
 - **A fresh install could not run any command.** `cli.py` imports `click` directly
   but `pyproject.toml` never declared it; Typer supplied it transitively until
   `0.26.0` dropped the dependency and vendored click privately, so every command
