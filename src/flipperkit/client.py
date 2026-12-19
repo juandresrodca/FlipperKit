@@ -127,8 +127,8 @@ class FlipperClient:
     def list_dir(self, path: str) -> List[Tuple[str, bool, int]]:
         """List one directory. Returns ``(name, is_dir, size)`` tuples.
 
-        Flipper prints ``[D] name`` for directories and ``[F] name size`` for
-        files.
+        Flipper prints ``[D] name`` for directories and ``[F] name sizeb``
+        for files, the size in bytes with a ``b`` suffix.
         """
         text = self.command(f"storage list {path}")
         entries: List[Tuple[str, bool, int]] = []
@@ -139,6 +139,9 @@ class FlipperClient:
             elif line.startswith("[F]"):
                 body = line[3:].strip()
                 name, _, size = body.rpartition(" ")
+                # Firmware prints the size with a "b" suffix ("1024b");
+                # accept a bare integer too, in case a fork drops it.
+                size = size.removesuffix("b")
                 if name and size.isdigit():
                     entries.append((name, False, int(size)))
                 else:
