@@ -11,6 +11,15 @@ patch releases will not.
 
 ### Fixed
 
+- **`backup` would write outside the destination folder on a hostile device
+  listing.** `sync()` joined device-supplied names onto the destination without
+  checking where the result landed, so a name containing `..` escaped the folder
+  the user named. Each candidate path is now resolved against the resolved
+  destination and refused, with the refusal recorded in `BackupResult.errors`,
+  if it would land outside it; absolute names are refused the same way instead
+  of being silently rewritten
+  ([#7](https://github.com/juandresrodca/FlipperKit/issues/7)).
+
 - **The `backup` examples in `docs/compatibility.md` could not run.** All three
   passed the destination as `--dest`, but `backup` takes it as a required
   positional argument and has no such option, so each line failed with an

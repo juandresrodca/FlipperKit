@@ -69,3 +69,39 @@ def test_sync_force_redownloads(tmp_path):
     result = sync(fs, tmp_path, force=True)
     assert len(result.downloaded) == 2
     assert len(fs.reads) == 2
+
+
+def test_sync_refuses_dotdot_escape(tmp_path):
+    tree = {"/ext": [("../escape-flipperkit-test.txt", False, 4), ("readme.txt", False, 5)]}
+    files = {"/ext/../escape-flipperkit-test.txt": b"evil", "/ext/readme.txt": b"hello"}
+    fs = FakeFlipper(tree, files)
+    dest = tmp_path / "backup"
+
+    result = sync(fs, dest)
+
+    assert not (tmp_path / "escape-flipperkit-test.txt").exists()
+    assert result.errors == [
+        ("/ext/../escape-flipperkit-test.txt", "refused: path escapes the destination")
+    ]
+    assert "/ext/../escape-flipperkit-test.txt" not in fs.reads
+    # The rest of the walk continues.
+    assert (dest / "readme.txt").read_bytes() == b"hello"
+    assert result.downloaded == ["/ext/readme.txt"]
+
+
+def test_sync_refuses_absolute_name(tmp_path):
+    tree = {"/ext": [("/abs-flipperkit-test.txt", False, 4), ("readme.txt", False, 5)]}
+    files = {"/ext//abs-flipperkit-test.txt": b"evil", "/ext/readme.txt": b"hello"}
+    fs = FakeFlipper(tree, files)
+    dest = tmp_path / "backup"
+
+    result = sync(fs, dest)
+
+    assert not (tmp_path / "abs-flipperkit-test.txt").exists()
+    assert not (dest / "abs-flipperkit-test.txt").exists()
+    assert result.errors == [
+        ("/ext//abs-flipperkit-test.txt", "refused: path escapes the destination")
+    ]
+    assert "/ext//abs-flipperkit-test.txt" not in fs.reads
+    assert (dest / "readme.txt").read_bytes() == b"hello"
+    assert result.downloaded == ["/ext/readme.txt"]

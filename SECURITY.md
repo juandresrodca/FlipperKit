@@ -51,12 +51,15 @@ fixes — there is no backporting to a tagged version, and `flipperkit update` i
 In rough order of how much a bug there would cost you:
 
 **1. The backup destination path.** `sync()` builds each local path from the names the
-device reports over the serial CLI, and the walk in `_walk()` concatenates them without
-checking that the result stays inside the destination folder. A device that reports a
-name containing `..` — tampered firmware, or something that is not a Flipper at all
-sitting on that port — could in principle place a file outside the folder you named.
-Tracked in [#7](https://github.com/juandresrodca/FlipperKit/issues/7); treat a working
-escape as a vulnerability report, not an issue comment.
+device reports over the serial CLI, so those names are treated as untrusted: each
+candidate path is resolved against the resolved destination folder, and anything that
+would land outside it — a name containing `..`, an absolute name, or a pre-existing
+symlink inside the destination pointing out of it — is refused, recorded in
+`BackupResult.errors`, and never read from the device. A device that reports such a
+name — tampered firmware, or something that is not a Flipper at all sitting on that
+port — gets a refusal in the CLI summary, not a file outside the folder you named.
+Treat any working escape past this check as a vulnerability report, not an issue
+comment.
 
 **2. The parsers.** `parsers.py` reads attacker-influenced text: anyone can hand you a
 `.nfc` or `.sub` file. It does no `eval`, no `pickle`, no dynamic import, and reads
