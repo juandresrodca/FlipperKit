@@ -72,11 +72,27 @@ def sync(
     """
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
+    base = dest.resolve()
     result = BackupResult()
 
     for remote_path, remote_size in _walk(fs, root):
-        rel = remote_path[len(root):].lstrip("/")
-        local_path = dest / rel
+        rel_raw = remote_path[len(root):]
+        rel = rel_raw.lstrip("/")
+        local_path = (base / rel).resolve()
+        # Device-supplied names are untrusted: refuse, rather than sanitise,
+        # anything that would land outside the destination. The doubled
+        # slash is how an absolute name shows up after _walk() joins it onto
+        # the root ("/ext" + "/" + "/etc/x"); lstrip("/") alone would
+        # silently rewrite it to a path inside dest instead of refusing it.
+        if (
+            rel_raw.startswith("//")
+            or local_path == base
+            or not local_path.is_relative_to(base)
+        ):
+            result.errors.append(
+                (remote_path, "refused: path escapes the destination")
+            )
+            continue
 
         if not force and local_path.exists() and local_path.stat().st_size == remote_size:
             result.skipped.append(remote_path)
