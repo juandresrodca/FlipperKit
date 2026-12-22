@@ -11,6 +11,15 @@ patch releases will not.
 
 ### Fixed
 
+- **`storage list` file sizes were read as part of the filename.** The
+  firmware prints each size with a `b` suffix (`[F] demo.nfc 1024b`), but
+  `list_dir()` only accepted a bare integer, so every name came back with
+  the size glued on and every size came back as `0`, which also defeated
+  the backup skip-unchanged comparison. The suffix is now stripped before
+  parsing, a bare integer still parses, and a test feeds raw
+  `storage list` text through the parser
+  ([#11](https://github.com/juandresrodca/FlipperKit/issues/11)).
+
 - **`backup` would write outside the destination folder on a hostile device
   listing.** `sync()` joined device-supplied names onto the destination without
   checking where the result landed, so a name containing `..` escaped the folder
