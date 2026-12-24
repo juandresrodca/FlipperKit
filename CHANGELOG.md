@@ -11,6 +11,18 @@ patch releases will not.
 
 ### Fixed
 
+- **`.u2f` files were indexed with blank protocol and ID columns.**
+  `.u2f` was recognised as a category but `_extract()` had no branch
+  for it, so the subtype and identifier were always null. The firmware
+  writes three `.u2f` files (counter, device key, certificate key)
+  whose only plaintext keys are `Filetype`, `Version`, `IV` and the
+  encrypted `Data`, so the subtype now comes from `Filetype` and the
+  encrypted data is deliberately never used as an identifier. The
+  iButton branch also reads `Rom Data`, where format version 2 Dallas
+  keys store the id, instead of only the Cyfral/Metakom `Data` field.
+  Synthetic `sample.u2f` and `sample.ibtn` fixtures cover both
+  ([#6](https://github.com/juandresrodca/FlipperKit/issues/6)).
+
 - **`storage list` file sizes were read as part of the filename.** The
   firmware prints each size with a `b` suffix (`[F] demo.nfc 1024b`), but
   `list_dir()` only accepted a bare integer, so every name came back with

@@ -42,6 +42,27 @@ def test_parse_infrared_counts_signals():
     assert rec.metadata["signals"] == ["Power", "Vol_up"]
 
 
+def test_parse_ibutton():
+    rec = parsers.parse_file(FIXTURES / "sample.ibtn")
+    assert rec.category == "ibutton"
+    assert rec.filetype == "Flipper iButton key"
+    assert rec.subtype == "DS1990"
+    # Format version 2 Dallas keys carry the id in "Rom Data", not "Data".
+    assert rec.identifier == "01 23 45 67 89 AB CD EF"
+
+
+def test_parse_u2f():
+    rec = parsers.parse_file(FIXTURES / "sample.u2f")
+    assert rec.category == "u2f"
+    assert rec.filetype == "Flipper U2F Counter File"
+    # The Filetype is the only plaintext field that says which of the
+    # three .u2f files this is, so it is the subtype.
+    assert rec.subtype == "Flipper U2F Counter File"
+    # "Data" is the encrypted counter/key material, never an identifier.
+    assert rec.identifier is None
+    assert rec.frequency is None
+
+
 def test_comments_and_blank_lines_are_ignored():
     pairs = parsers.parse_kv_pairs("# comment\n\nKey: Value\n")
     assert pairs == [("Key", "Value")]
