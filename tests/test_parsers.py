@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -5,6 +6,7 @@ import pytest
 from flipperkit import parsers
 
 FIXTURES = Path(__file__).parent / "fixtures"
+RECIPES = Path(__file__).parents[1] / "docs" / "recipes.md"
 
 
 def test_parse_nfc():
@@ -58,3 +60,12 @@ def test_unknown_extension_skipped(tmp_path):
     (tmp_path / "notes.txt").write_text("Filetype: something\n")
     assert parsers.parse_path(tmp_path) == []
     assert len(parsers.parse_path(tmp_path, include_unknown=True)) == 1
+
+
+def test_recipes_schema_table_lists_every_category():
+    """The page hands out raw SQL, so a missing value silently drops rows."""
+    text = RECIPES.read_text(encoding="utf-8")
+    row = re.search(r"^\| `category` \| (.*) \|$", text, re.MULTILINE)
+    assert row, "docs/recipes.md no longer has a `category` row"
+    listed = re.findall(r"`(\w+)`", row.group(1).split(".")[0])
+    assert sorted(listed) == sorted(set(parsers.EXT_CATEGORY.values()))

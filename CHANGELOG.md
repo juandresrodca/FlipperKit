@@ -11,6 +11,12 @@ patch releases will not.
 
 ### Fixed
 
+- **`docs/recipes.md` listed five of the six `category` values.** The schema table
+  left out `u2f`, so a `WHERE category IN (...)` query copied from it dropped every
+  U2F artifact. The table now names all six and explains `other`, and a test compares
+  it with `parsers.EXT_CATEGORY`
+  ([#22](https://github.com/juandresrodca/FlipperKit/issues/22)).
+
 - **`storage list` file sizes were read as part of the filename.** The
   firmware prints each size with a `b` suffix (`[F] demo.nfc 1024b`), but
   `list_dir()` only accepted a bare integer, so every name came back with
