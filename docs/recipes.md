@@ -33,8 +33,9 @@ flipperkit report --db demo.db -f html -o demo.html
 Indexed 4 new, updated 0. Index now holds 4 artifact(s).
 ```
 
-Four artifacts, one per supported category. That is the shape of every recipe
-below — `index` to load, `parse` to look, `report` to share.
+Four artifacts, covering four of the six supported categories: there is no fixture
+for `ibutton` or `u2f` yet. That is the shape of every recipe below — `index` to
+load, `parse` to look, `report` to share.
 
 ## The weekly backup
 
@@ -126,7 +127,7 @@ a SQL question, and the schema is small enough to hold in your head — one tabl
 |---|---|
 | `sha256` | Primary key. Content hash, which is what makes re-indexing idempotent. |
 | `path`, `filename` | Where it was when last seen. |
-| `category` | `nfc`, `subghz`, `rfid`, `infrared`, `ibutton`. |
+| `category` | `nfc`, `subghz`, `rfid`, `infrared`, `ibutton`, `u2f`. The parser labels any other extension `other`, but the CLI skips those files. |
 | `filetype` | The `Filetype:` header line from the artifact. |
 | `subtype` | Protocol or key type, e.g. `Mifare Classic`, `Princeton`, `EM4100`. |
 | `frequency` | Hertz, integer, Sub-GHz only. |
