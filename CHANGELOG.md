@@ -11,6 +11,13 @@ patch releases will not.
 
 ### Fixed
 
+- **The `.gitignore` missed the report names the docs tell you to write.**
+  It covered `report.html` and `report.md`, but not `demo.html` from the
+  quick start or `report.json` from the JSON renderer. It now covers those
+  names and `*-report.html`, `*-report.md` and `*-report.json`, and
+  `SECURITY.md` lists what is covered
+  ([#24](https://github.com/juandresrodca/FlipperKit/issues/24)).
+
 - **`backup` re-downloaded every file ending in a newline, on every run.**
   The skip-unchanged test compared the local file size against the size
   the device reported, but `read_file()` strips trailing newlines, so a

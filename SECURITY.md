@@ -109,7 +109,9 @@ Flipper. Do not point `--port` at a device you do not recognise.
 - Back up into a **dedicated folder** you own, never a shared or synced one, and never
   a path whose parent you would mind being written to.
 - Keep `flipperkit.db` and generated reports out of any repository. The
-  [`.gitignore`](.gitignore) covers the obvious names; check before you commit anyway.
+  [`.gitignore`](.gitignore) covers `report.html`, `report.md`, `report.json`,
+  `demo.html` and `*-report.html`, `*-report.md` and `*-report.json`. A report
+  saved under another name is not covered, so check before you commit.
 - Install into a virtual environment (`pip install -e ".[dev]"`), so a dependency change
   cannot reach the rest of your Python.
 - Run `pytest` after `flipperkit update`. It is green with no device attached, which
