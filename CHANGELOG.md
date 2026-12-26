@@ -11,6 +11,15 @@ patch releases will not.
 
 ### Fixed
 
+- **A pipe in a parsed field added a column to the Markdown report.**
+  `render_html` escaped every field, but `render_markdown` interpolated
+  them straight into a pipe table, so a `|` in a UID, subtype or filename
+  shifted that row's cells and a backtick in the identifier closed its
+  code span mid-value. All five fields now go through one escaping
+  helper, the identifier drops its code span, and the renderers gain
+  their first tests
+  ([#28](https://github.com/juandresrodca/FlipperKit/issues/28)).
+
 - **`backup` exited 0 when every device path was refused.** The refusals were
   printed in the summary, but the command never raised, so a scheduled backup
   judging the run by exit status stayed green for exactly the hostile listing
