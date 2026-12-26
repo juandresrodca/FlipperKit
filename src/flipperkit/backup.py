@@ -2,7 +2,11 @@
 
 The sync logic depends only on the small :class:`RemoteFS` protocol, so it can
 be driven by a real :class:`~flipperkit.client.FlipperClient` or by a fake in
-tests. Unchanged files (matched by size) are skipped unless ``force`` is set.
+tests. Unchanged files are skipped unless ``force`` is set. The manifest
+records, per file, the size the device reported and the size written
+locally, because ``read_file()`` may return fewer bytes than the device
+reported (the real client strips trailing newlines), so the local size
+alone can never be compared against the remote size for such files.
 """
 
 from __future__ import annotations
@@ -96,6 +100,8 @@ def sync(
     dest.mkdir(parents=True, exist_ok=True)
     base = dest.resolve()
     result = BackupResult()
+    recorded = _read_manifest(dest)
+    seen_files: dict = {}
 
     for remote_path, remote_size in _walk(fs, root):
         rel_raw = remote_path[len(root):]
@@ -122,11 +128,32 @@ def sync(
                 on_file(remote_path, "refused")
             continue
 
-        if not force and local_path.exists() and local_path.stat().st_size == remote_size:
-            result.skipped.append(remote_path)
-            if on_file:
-                on_file(remote_path, "skipped")
-            continue
+        if not force and local_path.exists():
+            local_size = local_path.stat().st_size
+            entry = recorded.get(remote_path)
+            if isinstance(entry, dict):
+                # A recorded entry is the only sound comparison: the
+                # device must still report the size it reported when
+                # this copy was written, and the copy must still be
+                # the size that was written. read_file() may write
+                # fewer bytes than the device reported, so local_size
+                # is not expected to equal remote_size.
+                unchanged = (
+                    remote_size > 0
+                    and entry.get("remote_size") == remote_size
+                    and entry.get("local_size") == local_size
+                )
+            else:
+                # No recorded entry (a backup from before per-file
+                # sizes were recorded, or a size list_dir() could not
+                # parse): fall back to matching sizes directly.
+                unchanged = local_size == remote_size
+            if unchanged:
+                _record(seen_files, remote_path, remote_size, local_size)
+                result.skipped.append(remote_path)
+                if on_file:
+                    on_file(remote_path, "skipped")
+                continue
 
         try:
             data = fs.read_file(remote_path)
@@ -136,15 +163,53 @@ def sync(
 
         local_path.parent.mkdir(parents=True, exist_ok=True)
         local_path.write_bytes(data)
+        _record(seen_files, remote_path, remote_size, len(data))
         result.downloaded.append(remote_path)
         result.bytes_written += len(data)
         if on_file:
             on_file(remote_path, "downloaded")
 
-    _write_manifest(dest, result)
+    _write_manifest(dest, result, seen_files)
     return result
 
 
-def _write_manifest(dest: Path, result: BackupResult) -> None:
-    manifest = dest / "flipperkit-manifest.json"
-    manifest.write_text(json.dumps(result.summary, indent=2))
+MANIFEST_NAME = "flipperkit-manifest.json"
+
+
+def _record(seen_files: dict, remote_path: str, remote_size: int, local_size: int) -> None:
+    """Remember one file's sizes for the next run's skip test.
+
+    A remote size of 0 is never recorded: ``list_dir()`` also reports
+    0 when it could not parse a size, and trusting that would skip a
+    file whose real size is unknown. An empty file still skips
+    through the size-matching fallback.
+    """
+    if remote_size > 0:
+        seen_files[remote_path] = {
+            "remote_size": remote_size,
+            "local_size": local_size,
+        }
+
+
+def _read_manifest(dest: Path) -> dict:
+    """Per-file sizes recorded by the previous run, or ``{}``.
+
+    A missing, unreadable or pre-per-file-sizes manifest (only the
+    four summary counts) yields ``{}``, and every file falls back to
+    matching local size against remote size for that run.
+    """
+    try:
+        data = json.loads((dest / MANIFEST_NAME).read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    files = data.get("files")
+    return files if isinstance(files, dict) else {}
+
+
+def _write_manifest(dest: Path, result: BackupResult, seen_files: dict) -> None:
+    manifest = dest / MANIFEST_NAME
+    payload = dict(result.summary)
+    payload["files"] = {path: seen_files[path] for path in sorted(seen_files)}
+    manifest.write_text(json.dumps(payload, indent=2))

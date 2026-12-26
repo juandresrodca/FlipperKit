@@ -11,6 +11,47 @@ patch releases will not.
 
 ### Fixed
 
+- **`backup` re-downloaded every file ending in a newline, on every run.**
+  The skip-unchanged test compared the local file size against the size
+  the device reported, but `read_file()` strips trailing newlines, so a
+  12 byte artifact was written as 11 bytes and the two numbers could
+  never be equal. The manifest now records, per file, the size the
+  device reported and the size written locally, and the skip test
+  compares against those recorded figures; a local copy that changed
+  size since the backup is still downloaded again, and a backup folder
+  from before per-file sizes were recorded falls back to matching sizes
+  directly and upgrades its manifest
+  ([#35](https://github.com/juandresrodca/FlipperKit/issues/35)).
+
+- **`flipperkit update` reported "Already up to date" on a detached HEAD.**
+  With no current branch, the comparison fell back to a hard-coded `main`,
+  which does not exist in this repository, so the behind count silently
+  came out as 0. A detached HEAD is now compared against the remote
+  default branch from `origin/HEAD`, and `SECURITY.md` names `master` as
+  the supported branch instead of `main`
+  ([#21](https://github.com/juandresrodca/FlipperKit/issues/21)).
+
+- **Re-indexing never refreshed a row's parsed fields.** `db.upsert()` rewrote
+  only `path`, `filename` and `last_seen` for a SHA-256 already in the index,
+  so `category`, `filetype`, `subtype`, `frequency`, `identifier` and
+  `metadata` stayed at whatever the parser said when the file was first
+  indexed, and a parser fix could not reach existing rows short of deleting
+  the database. The update now rewrites every column except `first_seen`, so
+  the next `index` run repairs old rows by itself. The same change stamps one
+  `last_seen` per `index_records()` run instead of one per row, so the
+  `docs/recipes.md` query for captures no longer on the card is exact rather
+  than correct only when a run lands inside a single second
+  ([#25](https://github.com/juandresrodca/FlipperKit/issues/25)).
+
+- **A pipe in a parsed field added a column to the Markdown report.**
+  `render_html` escaped every field, but `render_markdown` interpolated
+  them straight into a pipe table, so a `|` in a UID, subtype or filename
+  shifted that row's cells and a backtick in the identifier closed its
+  code span mid-value. All five fields now go through one escaping
+  helper, the identifier drops its code span, and the renderers gain
+  their first tests
+  ([#28](https://github.com/juandresrodca/FlipperKit/issues/28)).
+
 - **`backup` exited 0 when every device path was refused.** The refusals were
   printed in the summary, but the command never raised, so a scheduled backup
   judging the run by exit status stayed green for exactly the hostile listing
