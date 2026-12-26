@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, List, NamedTuple, Optional, Tuple
 
 try:
     from typing import Protocol
@@ -26,12 +26,33 @@ class RemoteFS(Protocol):
     def read_file(self, path: str) -> bytes: ...
 
 
+class BackupError(NamedTuple):
+    """One file the backup did not write.
+
+    ``kind`` is ``"refused"`` when the device reported a name that would
+    land outside the destination, and ``"failed"`` for an ordinary
+    per-file read failure. The distinction is what the CLI exit status
+    keys on: a refusal is a statement about the device, a read failure
+    is a statement about one file. ``reason`` keeps the human-readable
+    detail either way.
+    """
+
+    path: str
+    reason: str
+    kind: str = "failed"
+
+
 @dataclass
 class BackupResult:
     downloaded: List[str] = field(default_factory=list)
     skipped: List[str] = field(default_factory=list)
-    errors: List[Tuple[str, str]] = field(default_factory=list)
+    errors: List[BackupError] = field(default_factory=list)
     bytes_written: int = 0
+
+    @property
+    def refusals(self) -> List[BackupError]:
+        """The errors that were refusals, in the order they happened."""
+        return [error for error in self.errors if error.kind == "refused"]
 
     @property
     def summary(self) -> dict:
@@ -68,7 +89,8 @@ def sync(
     """Mirror ``root`` from the device into ``dest``.
 
     ``on_file`` is called as ``on_file(remote_path, action)`` where action is
-    ``"downloaded"`` or ``"skipped"`` — used by the CLI for progress output.
+    ``"downloaded"``, ``"skipped"`` or ``"refused"`` (a device-supplied name
+    that would land outside ``dest``), used by the CLI for progress output.
     """
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -90,8 +112,14 @@ def sync(
             or not local_path.is_relative_to(base)
         ):
             result.errors.append(
-                (remote_path, "refused: path escapes the destination")
+                BackupError(
+                    remote_path,
+                    "refused: path escapes the destination",
+                    kind="refused",
+                )
             )
+            if on_file:
+                on_file(remote_path, "refused")
             continue
 
         if not force and local_path.exists() and local_path.stat().st_size == remote_size:
@@ -103,7 +131,7 @@ def sync(
         try:
             data = fs.read_file(remote_path)
         except Exception as exc:  # noqa: BLE001 - report per-file, keep going
-            result.errors.append((remote_path, str(exc)))
+            result.errors.append(BackupError(remote_path, str(exc), kind="failed"))
             continue
 
         local_path.parent.mkdir(parents=True, exist_ok=True)

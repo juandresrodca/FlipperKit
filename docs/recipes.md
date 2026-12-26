@@ -271,7 +271,12 @@ sqlite3 -header -csv flipperkit.db \
 
 Backup needs the Flipper plugged in, so schedule it for a time it usually is, and let
 it fail harmlessly when it is not — `flipperkit backup` exits non-zero if the port
-cannot be opened.
+cannot be opened. A non-zero exit can also mean the device reported a path
+that would land outside the backup folder: such paths are refused, streamed
+as `refused` in the output, listed in the summary, and make the command exit
+non-zero, so the scheduled task goes red instead of quietly backing up
+nothing. An ordinary per-file read failure does not change the exit status;
+it is counted and listed in the summary, so check the log for those.
 
 **Windows — Task Scheduler**, weekly, from a saved `backup.ps1`:
 

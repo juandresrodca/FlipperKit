@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-from flipperkit.backup import sync
+from flipperkit.backup import BackupError, BackupResult, sync
 
 
 class FakeFlipper:
@@ -81,7 +81,11 @@ def test_sync_refuses_dotdot_escape(tmp_path):
 
     assert not (tmp_path / "escape-flipperkit-test.txt").exists()
     assert result.errors == [
-        ("/ext/../escape-flipperkit-test.txt", "refused: path escapes the destination")
+        BackupError(
+            "/ext/../escape-flipperkit-test.txt",
+            "refused: path escapes the destination",
+            kind="refused",
+        )
     ]
     assert "/ext/../escape-flipperkit-test.txt" not in fs.reads
     # The rest of the walk continues.
@@ -100,8 +104,73 @@ def test_sync_refuses_absolute_name(tmp_path):
     assert not (tmp_path / "abs-flipperkit-test.txt").exists()
     assert not (dest / "abs-flipperkit-test.txt").exists()
     assert result.errors == [
-        ("/ext//abs-flipperkit-test.txt", "refused: path escapes the destination")
+        BackupError(
+            "/ext//abs-flipperkit-test.txt",
+            "refused: path escapes the destination",
+            kind="refused",
+        )
     ]
     assert "/ext//abs-flipperkit-test.txt" not in fs.reads
     assert (dest / "readme.txt").read_bytes() == b"hello"
     assert result.downloaded == ["/ext/readme.txt"]
+
+
+def test_refusal_is_streamed_through_on_file(tmp_path):
+    tree = {"/ext": [("../escape.txt", False, 4), ("readme.txt", False, 5)]}
+    files = {"/ext/../escape.txt": b"evil", "/ext/readme.txt": b"hello"}
+    fs = FakeFlipper(tree, files)
+    events = []
+
+    result = sync(fs, tmp_path, on_file=lambda path, action: events.append((path, action)))
+
+    assert ("/ext/../escape.txt", "refused") in events
+    assert [error.kind for error in result.errors] == ["refused"]
+    assert result.refusals == result.errors
+
+
+def test_read_failure_is_failed_kind_not_refusal(tmp_path):
+    class FlakyFlipper(FakeFlipper):
+        def read_file(self, path):
+            raise OSError("card read failed")
+
+    fs = FlakyFlipper({"/ext": [("bad.txt", False, 4)]}, {})
+    result = sync(fs, tmp_path)
+
+    assert result.errors == [
+        BackupError("/ext/bad.txt", "card read failed", kind="failed")
+    ]
+    assert result.refusals == []
+
+
+def _run_backup_command(monkeypatch, tmp_path, errors):
+    import flipperkit.cli as cli
+
+    class FakeClient:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(cli, "_load_client", lambda port, baudrate: FakeClient())
+    monkeypatch.setattr(cli, "sync", lambda *args, **kwargs: BackupResult(errors=errors))
+    cli.backup(dest=tmp_path, port="COM3", baudrate=115200, root="/ext", force=False)
+
+
+def test_backup_command_exits_nonzero_on_refusal(monkeypatch, tmp_path):
+    import pytest
+    import typer
+
+    errors = [
+        BackupError(
+            "/ext/../escape.txt",
+            "refused: path escapes the destination",
+            kind="refused",
+        )
+    ]
+    with pytest.raises(typer.Exit) as excinfo:
+        _run_backup_command(monkeypatch, tmp_path, errors)
+    assert excinfo.value.exit_code == 1
+
+
+def test_backup_command_exits_zero_on_read_failure(monkeypatch, tmp_path):
+    errors = [BackupError("/ext/bad.txt", "card read failed", kind="failed")]
+    # Returns normally: an ordinary read failure does not fail the run.
+    _run_backup_command(monkeypatch, tmp_path, errors)

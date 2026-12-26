@@ -142,7 +142,7 @@ def backup(
     client = _load_client(port, baudrate)
 
     def progress(path: str, action: str) -> None:
-        colour = "green" if action == "downloaded" else "dim"
+        colour = {"downloaded": "green", "refused": "red"}.get(action, "dim")
         console.print(f"[{colour}]{action:>10}[/] {path}")
 
     try:
@@ -156,8 +156,14 @@ def backup(
         f"{s['skipped']} skipped, {s['errors']} errors, "
         f"{s['bytes_written']} bytes."
     )
-    for path, err in result.errors:
+    for path, err, _kind in result.errors:
         console.print(f"[red]error[/red] {path}: {err}")
+    if result.refusals:
+        # A refusal means the device reported a name outside the folder
+        # the user named. Exit non-zero so a scheduler judging the run
+        # by its exit status sees it; ordinary read failures above do
+        # not change the exit status.
+        raise typer.Exit(code=1)
 
 
 @app.command()
