@@ -23,6 +23,59 @@ def test_index_and_dedup(tmp_path):
     conn.close()
 
 
+def test_reindex_refreshes_parsed_fields(tmp_path):
+    from dataclasses import replace
+
+    records = parsers.parse_path(FIXTURES)
+    conn = db.connect(tmp_path / "index.db")
+    db.index_records(conn, records)
+
+    # Pin first_seen so the refresh can be shown to leave it alone.
+    conn.execute("UPDATE records SET first_seen = '2020-01-01T00:00:00+00:00'")
+    conn.commit()
+
+    # Same content hash, new parser output: every parsed field must move.
+    changed = replace(
+        records[0],
+        path="elsewhere/" + records[0].filename,
+        category="other",
+        filetype="Flipper Other",
+        subtype="Refreshed",
+        frequency=123456789,
+        identifier="04 A2 26 B1",
+        size=999,
+        metadata={"Refreshed": "yes"},
+    )
+    result = db.index_records(conn, [changed])
+    assert result == {"inserted": 0, "updated": 1}
+
+    row = conn.execute(
+        "SELECT * FROM records WHERE sha256 = ?", (changed.sha256,)
+    ).fetchone()
+    assert row["path"] == changed.path
+    assert row["category"] == "other"
+    assert row["filetype"] == "Flipper Other"
+    assert row["subtype"] == "Refreshed"
+    assert row["frequency"] == 123456789
+    assert row["identifier"] == "04 A2 26 B1"
+    assert row["size"] == 999
+    import json
+
+    assert json.loads(row["metadata"]) == {"Refreshed": "yes"}
+    assert row["first_seen"] == "2020-01-01T00:00:00+00:00"
+    conn.close()
+
+
+def test_index_records_stamps_one_last_seen(tmp_path):
+    conn = db.connect(tmp_path / "index.db")
+    db.index_records(conn, parsers.parse_path(FIXTURES))
+    stamps = conn.execute(
+        "SELECT COUNT(DISTINCT last_seen) AS n FROM records"
+    ).fetchone()["n"]
+    assert stamps == 1
+    conn.close()
+
+
 def test_load_records_filters(tmp_path):
     conn = db.connect(tmp_path / "index.db")
     db.index_records(conn, parsers.parse_path(FIXTURES))
