@@ -44,6 +44,25 @@ def current_branch(run: GitRunner) -> Optional[str]:
     return out.strip() if code == 0 and out.strip() != "HEAD" else None
 
 
+def remote_default_branch(run: GitRunner) -> Optional[str]:
+    """The remote's default branch, from ``origin/HEAD`` (e.g. ``master``)."""
+    code, out = run("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    name = out.strip()
+    if code == 0 and name.startswith("origin/") and name != "origin/":
+        return name[len("origin/"):]
+    return None
+
+
+def comparison_branch(run: GitRunner) -> str:
+    """Branch to compare HEAD against.
+
+    The current branch normally; on a detached HEAD (``git checkout
+    <tag>``) there is none, so use the remote default branch instead of
+    guessing a name that may not exist in this repository.
+    """
+    return current_branch(run) or remote_default_branch(run) or "master"
+
+
 def remote_url(run: GitRunner) -> Optional[str]:
     code, out = run("remote", "get-url", "origin")
     return out.strip() if code == 0 and out.strip() else None
@@ -92,7 +111,7 @@ def check(run: GitRunner) -> UpdateStatus:
     """
     if not is_git_repo(run):
         return UpdateStatus(is_repo=False)
-    branch = current_branch(run) or "main"
+    branch = comparison_branch(run)
     url = remote_url(run)
     code, out = run("fetch", "origin", "--quiet")
     fetched = code == 0
