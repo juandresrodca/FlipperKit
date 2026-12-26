@@ -11,6 +11,18 @@ patch releases will not.
 
 ### Fixed
 
+- **`backup` re-downloaded every file ending in a newline, on every run.**
+  The skip-unchanged test compared the local file size against the size
+  the device reported, but `read_file()` strips trailing newlines, so a
+  12 byte artifact was written as 11 bytes and the two numbers could
+  never be equal. The manifest now records, per file, the size the
+  device reported and the size written locally, and the skip test
+  compares against those recorded figures; a local copy that changed
+  size since the backup is still downloaded again, and a backup folder
+  from before per-file sizes were recorded falls back to matching sizes
+  directly and upgrades its manifest
+  ([#35](https://github.com/juandresrodca/FlipperKit/issues/35)).
+
 - **`flipperkit update` reported "Already up to date" on a detached HEAD.**
   With no current branch, the comparison fell back to a hard-coded `main`,
   which does not exist in this repository, so the behind count silently
