@@ -37,6 +37,18 @@ def render_json(records: List[FlipperRecord]) -> str:
     return json.dumps(payload, indent=2)
 
 
+def _md_cell(value: object) -> str:
+    """A table cell that survives the pipe table syntax.
+
+    Parsed fields and filenames are untrusted, as ``render_html`` already
+    treats them: a ``|`` would add a column to the row, a backtick would
+    open a code span, and a newline (legal in a Linux filename) would
+    break the row. Escape the first two, flatten the last.
+    """
+    text = str(value or "").replace("\r", " ").replace("\n", " ")
+    return text.replace("\\", "\\\\").replace("|", "\\|").replace("`", "\\`")
+
+
 def render_markdown(records: List[FlipperRecord]) -> str:
     summary = summarize(records)
     lines: List[str] = ["# FlipperKit Report", ""]
@@ -50,7 +62,9 @@ def render_markdown(records: List[FlipperRecord]) -> str:
     for r in records:
         freq = f"{r.frequency / 1_000_000:.5f} MHz" if r.frequency else ""
         lines.append(
-            f"| {r.category} | {r.subtype or ''} | `{r.identifier or ''}` | {freq} | {r.filename} |"
+            f"| {_md_cell(r.category)} | {_md_cell(r.subtype)} "
+            f"| {_md_cell(r.identifier)} | {_md_cell(freq)} "
+            f"| {_md_cell(r.filename)} |"
         )
     lines.append("")
     return "\n".join(lines)
