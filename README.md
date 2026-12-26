@@ -211,8 +211,8 @@ the firmware source.
 | `.sub`    | `subghz`   | protocol, frequency, key, preset        |
 | `.rfid`   | `rfid`     | key type, data                          |
 | `.ir`     | `infrared` | protocol, signal count, signal names    |
-| `.ibtn`   | `ibutton`  | protocol/key type, data                 |
-| `.u2f`    | `u2f`      | recognised; raw key/values only, no dedicated fields yet ([#6](https://github.com/juandresrodca/FlipperKit/issues/6)) |
+| `.ibtn`   | `ibutton`  | protocol/key type, data / ROM data      |
+| `.u2f`    | `u2f`      | file type (counter, device key or certificate key); the encrypted data is never used as an identifier |
 
 These are exactly the extensions `parsers.EXT_CATEGORY` recognises; anything else on
 the card is skipped.

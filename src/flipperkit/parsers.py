@@ -90,7 +90,17 @@ def _extract(category: str, pairs: Pairs) -> Tuple[Optional[str], Optional[str],
         identifier = first(pairs, "Data")
     elif category == "ibutton":
         subtype = first(pairs, "Protocol") or first(pairs, "Key type")
-        identifier = first(pairs, "Data")
+        # Format version 2 Dallas keys store the ROM id as "Rom Data";
+        # "Data" is the Cyfral/Metakom field (and the version 1 field).
+        identifier = first(pairs, "Data") or first(pairs, "Rom Data")
+    elif category == "u2f":
+        # The firmware writes three .u2f files (counter, device key,
+        # certificate key) whose only plaintext keys are Filetype,
+        # Version, IV and Data, and Data is the encrypted counter or
+        # key material. The Filetype is what tells the three apart, so
+        # it is the subtype; the encrypted Data must not become an
+        # identifier that lands in the index and reports.
+        subtype = first(pairs, "Filetype")
     elif category == "infrared":
         names = all_values(pairs, "name")
         protocols = all_values(pairs, "protocol")
