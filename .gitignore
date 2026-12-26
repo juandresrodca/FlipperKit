@@ -16,6 +16,11 @@ venv/
 *.db-shm
 report.html
 report.md
+report.json
+demo.html
+*-report.html
+*-report.md
+*-report.json
 backups/
 
 # OS / editor
