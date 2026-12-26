@@ -11,6 +11,27 @@ patch releases will not.
 
 ### Fixed
 
+- **Re-indexing never refreshed a row's parsed fields.** `db.upsert()` rewrote
+  only `path`, `filename` and `last_seen` for a SHA-256 already in the index,
+  so `category`, `filetype`, `subtype`, `frequency`, `identifier` and
+  `metadata` stayed at whatever the parser said when the file was first
+  indexed, and a parser fix could not reach existing rows short of deleting
+  the database. The update now rewrites every column except `first_seen`, so
+  the next `index` run repairs old rows by itself. The same change stamps one
+  `last_seen` per `index_records()` run instead of one per row, so the
+  `docs/recipes.md` query for captures no longer on the card is exact rather
+  than correct only when a run lands inside a single second
+  ([#25](https://github.com/juandresrodca/FlipperKit/issues/25)).
+
+- **A pipe in a parsed field added a column to the Markdown report.**
+  `render_html` escaped every field, but `render_markdown` interpolated
+  them straight into a pipe table, so a `|` in a UID, subtype or filename
+  shifted that row's cells and a backtick in the identifier closed its
+  code span mid-value. All five fields now go through one escaping
+  helper, the identifier drops its code span, and the renderers gain
+  their first tests
+  ([#28](https://github.com/juandresrodca/FlipperKit/issues/28)).
+
 - **`backup` exited 0 when every device path was refused.** The refusals were
   printed in the summary, but the command never raised, so a scheduled backup
   judging the run by exit status stayed green for exactly the hostile listing
