@@ -37,14 +37,14 @@ there is a genuine commitment to answering you.
 
 ## Supported versions
 
-Pre-1.0, and installed from a git clone rather than a package index. Only `main` gets
+Pre-1.0, and installed from a git clone rather than a package index. Only `master` gets
 fixes — there is no backporting to a tagged version, and `flipperkit update` is a
 `git pull --ff-only` onto whatever branch you checked out.
 
 | Version | Supported |
 |---|---|
-| `main` | ✅ |
-| `0.1.x` tags | ⚠️ update to `main` |
+| `master` | ✅ |
+| `0.1.x` tags | ⚠️ update to `master` |
 
 ## Where the real surface is
 

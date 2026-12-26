@@ -234,7 +234,7 @@ def update(
         raise typer.Exit(code=1)
 
     remote = updater.remote_url(run) or "origin"
-    branch = updater.current_branch(run) or "main"
+    branch = updater.comparison_branch(run)
     console.print(f"Checking [cyan]{remote}[/cyan] (origin/{branch}) for updates ...")
     status = updater.check(run)
 
