@@ -62,8 +62,9 @@ flipperkit report  --db ~/flipper/flipperkit.db -f html -o ~/flipper/report.html
 
 Three things make this safe to run repeatedly:
 
-- `backup` skips a file whose size already matches, so the second run over an
-  unchanged card transfers almost nothing. `--force` overrides that.
+- `backup` skips a file whose recorded device size still matches, so the
+  second run over an unchanged card transfers almost nothing. `--force`
+  overrides that.
 - `index` deduplicates on SHA-256 of the file content, so re-indexing last week's
   folder alongside this week's does not create duplicate rows — it refreshes
   `last_seen` on the ones that are still there.
@@ -76,11 +77,12 @@ Mirror one subtree rather than the whole card with `--root`:
 flipperkit backup ~/flipper/nfc-only --port COM3 --root /ext/nfc
 ```
 
-> **On backing up a device you did not set up yourself:** `sync()` builds local paths
-> from the names the device reports and does not yet contain them to the destination
-> folder ([#7](https://github.com/juandresrodca/FlipperKit/issues/7)). Mirror your own
-> Flipper into a folder you own and this never arises; do not point `backup` at
-> somebody else's device and a shared drive until that is closed.
+> **On backing up a device you did not set up yourself:** `sync()` resolves
+> each name the device reports against the destination folder and refuses any
+> that would land outside it
+> ([#7](https://github.com/juandresrodca/FlipperKit/issues/7), closed). A refused
+> name is recorded in the summary errors instead of being written, so a hostile
+> listing cannot put a file outside the folder you named.
 
 ## What is new since last time
 

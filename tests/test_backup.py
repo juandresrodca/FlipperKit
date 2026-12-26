@@ -1,5 +1,6 @@
 """Backup logic is tested against an in-memory fake — no hardware required."""
 
+import json
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -174,3 +175,102 @@ def test_backup_command_exits_zero_on_read_failure(monkeypatch, tmp_path):
     errors = [BackupError("/ext/bad.txt", "card read failed", kind="failed")]
     # Returns normally: an ordinary read failure does not fail the run.
     _run_backup_command(monkeypatch, tmp_path, errors)
+
+
+class LossyFlipper(FakeFlipper):
+    """A fake whose read_file loses bytes the way the real client does.
+
+    FlipperClient.read_file strips trailing newlines, so a file the
+    device reports as 12 bytes can be written as 11. The pass-through
+    FakeFlipper satisfies the old skip invariant by construction and
+    cannot catch that; this one can.
+    """
+
+    def read_file(self, path: str) -> bytes:
+        return super().read_file(path).rstrip(b"\n")
+
+
+def _lossy_device() -> LossyFlipper:
+    sample = _sample_device()
+    return LossyFlipper(sample.tree, sample.files)
+
+
+def test_sync_skips_file_read_file_wrote_shorter_than_remote(tmp_path):
+    fs = _lossy_device()
+    result = sync(fs, tmp_path)
+
+    # The card is declared as 12 bytes and written as 11.
+    assert (tmp_path / "nfc" / "card.nfc").read_bytes() == b"Filetype: x"
+    assert len(result.downloaded) == 2
+    manifest = json.loads((tmp_path / "flipperkit-manifest.json").read_text())
+    assert manifest["downloaded"] == 2
+    assert manifest["files"]["/ext/nfc/card.nfc"] == {
+        "remote_size": 12,
+        "local_size": 11,
+    }
+
+    # Second run over an unchanged card: nothing is re-read, even
+    # though the local card can never be 12 bytes.
+    fs.reads.clear()
+    result = sync(fs, tmp_path)
+    assert result.downloaded == []
+    assert len(result.skipped) == 2
+    assert fs.reads == []
+
+
+def test_sync_redownloads_when_local_copy_changed_size(tmp_path):
+    fs = _lossy_device()
+    sync(fs, tmp_path)
+    with open(tmp_path / "readme.txt", "ab") as handle:
+        handle.write(b"!")
+    fs.reads.clear()
+
+    result = sync(fs, tmp_path)
+    assert result.downloaded == ["/ext/readme.txt"]
+    assert result.skipped == ["/ext/nfc/card.nfc"]
+    assert (tmp_path / "readme.txt").read_bytes() == b"hello"
+
+
+def test_sync_redownloads_when_remote_size_changes_to_local_size(tmp_path):
+    # The device first reports 6 bytes for a file written as 5 (the
+    # trailing newline read_file stripped), then the file is replaced
+    # by a different 5 byte file. The local size now equals the new
+    # remote size, but the recorded entry proves the copy came from
+    # a 6 byte original, so it must not be skipped.
+    tree = {"/ext": [("readme.txt", False, 6)]}
+    fs = LossyFlipper(tree, {"/ext/readme.txt": b"hello\n"})
+    sync(fs, tmp_path)
+    assert (tmp_path / "readme.txt").read_bytes() == b"hello"
+
+    fs.tree = {"/ext": [("readme.txt", False, 5)]}
+    fs.files = {"/ext/readme.txt": b"world"}
+    fs.reads.clear()
+    result = sync(fs, tmp_path)
+    assert result.downloaded == ["/ext/readme.txt"]
+    assert (tmp_path / "readme.txt").read_bytes() == b"world"
+
+
+def test_sync_legacy_manifest_without_files_still_skips_by_size(tmp_path):
+    # A backup from before per-file sizes were recorded: local copies
+    # plus a manifest holding only the four summary counts.
+    (tmp_path / "nfc").mkdir()
+    (tmp_path / "readme.txt").write_bytes(b"hello")
+    (tmp_path / "nfc" / "card.nfc").write_bytes(b"Filetype: x\n")
+    (tmp_path / "flipperkit-manifest.json").write_text(
+        json.dumps(
+            {"downloaded": 2, "skipped": 0, "errors": 0, "bytes_written": 17}
+        )
+    )
+    fs = _sample_device()
+
+    result = sync(fs, tmp_path)
+    assert result.downloaded == []
+    assert len(result.skipped) == 2
+    assert fs.reads == []
+
+    # And the manifest is upgraded with per-file sizes for next time.
+    manifest = json.loads((tmp_path / "flipperkit-manifest.json").read_text())
+    assert manifest["files"]["/ext/nfc/card.nfc"] == {
+        "remote_size": 12,
+        "local_size": 12,
+    }
