@@ -11,6 +11,14 @@ patch releases will not.
 
 ### Fixed
 
+- **`flipperkit update` reported "Already up to date" on a detached HEAD.**
+  With no current branch, the comparison fell back to a hard-coded `main`,
+  which does not exist in this repository, so the behind count silently
+  came out as 0. A detached HEAD is now compared against the remote
+  default branch from `origin/HEAD`, and `SECURITY.md` names `master` as
+  the supported branch instead of `main`
+  ([#21](https://github.com/juandresrodca/FlipperKit/issues/21)).
+
 - **Re-indexing never refreshed a row's parsed fields.** `db.upsert()` rewrote
   only `path`, `filename` and `last_seen` for a SHA-256 already in the index,
   so `category`, `filetype`, `subtype`, `frequency`, `identifier` and
