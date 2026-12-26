@@ -11,6 +11,15 @@ patch releases will not.
 
 ### Fixed
 
+- **`backup` exited 0 when every device path was refused.** The refusals were
+  printed in the summary, but the command never raised, so a scheduled backup
+  judging the run by exit status stayed green for exactly the hostile listing
+  the refusal exists to catch, with the evidence buried in its log. Error
+  entries now carry a kind (`"refused"` or `"failed"`), refusals are streamed
+  as they happen, and `flipperkit backup` exits non-zero when any path was
+  refused; an ordinary per-file read failure still exits 0
+  ([#33](https://github.com/juandresrodca/FlipperKit/issues/33)).
+
 - **`.u2f` files were indexed with blank protocol and ID columns.**
   `.u2f` was recognised as a category but `_extract()` had no branch
   for it, so the subtype and identifier were always null. The firmware

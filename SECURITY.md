@@ -57,7 +57,10 @@ would land outside it — a name containing `..`, an absolute name, or a pre-exi
 symlink inside the destination pointing out of it — is refused, recorded in
 `BackupResult.errors`, and never read from the device. A device that reports such a
 name — tampered firmware, or something that is not a Flipper at all sitting on that
-port — gets a refusal in the CLI summary, not a file outside the folder you named.
+port — gets each refusal streamed as it happens, listed in the CLI summary, and a
+non-zero exit status from `flipperkit backup`, so a scheduler judging the run
+by its exit status sees it too. It does not get a file outside the folder you
+named.
 Treat any working escape past this check as a vulnerability report, not an issue
 comment.
 
