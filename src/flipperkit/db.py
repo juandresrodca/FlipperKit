@@ -1,7 +1,8 @@
 """SQLite index for parsed Flipper records.
 
-Content is deduplicated by SHA-256: re-indexing the same artifact updates its
-``last_seen`` timestamp and path instead of creating a duplicate row.
+Content is deduplicated by SHA-256: re-indexing the same artifact refreshes
+its row (path, parsed fields and ``last_seen``) instead of creating a
+duplicate, so a parser fix reaches rows already in the index.
 """
 
 from __future__ import annotations
@@ -48,19 +49,45 @@ def connect(db_path: PathLike) -> sqlite3.Connection:
     return conn
 
 
-def upsert(conn: sqlite3.Connection, record: FlipperRecord) -> bool:
+def upsert(
+    conn: sqlite3.Connection, record: FlipperRecord, now: Optional[str] = None
+) -> bool:
     """Insert ``record`` or refresh an existing row with the same SHA-256.
+
+    The refresh rewrites every column except ``first_seen``, so re-indexing
+    after a parser change repairs rows indexed by the older parser.
+    ``now`` lets a caller stamp a whole run with one ``last_seen``; it
+    defaults to the current time.
 
     Returns ``True`` if a new row was inserted, ``False`` if an existing one
     was updated.
     """
-    now = _utcnow()
+    if now is None:
+        now = _utcnow()
     cur = conn.execute("SELECT sha256 FROM records WHERE sha256 = ?", (record.sha256,))
     exists = cur.fetchone() is not None
     if exists:
         conn.execute(
-            "UPDATE records SET path = ?, filename = ?, last_seen = ? WHERE sha256 = ?",
-            (record.path, record.filename, now, record.sha256),
+            """
+            UPDATE records SET
+                path = ?, filename = ?, category = ?, filetype = ?,
+                subtype = ?, frequency = ?, identifier = ?, size = ?,
+                metadata = ?, last_seen = ?
+            WHERE sha256 = ?
+            """,
+            (
+                record.path,
+                record.filename,
+                record.category,
+                record.filetype,
+                record.subtype,
+                record.frequency,
+                record.identifier,
+                record.size,
+                json.dumps(record.metadata),
+                now,
+                record.sha256,
+            ),
         )
     else:
         conn.execute(
@@ -89,11 +116,16 @@ def upsert(conn: sqlite3.Connection, record: FlipperRecord) -> bool:
 
 
 def index_records(conn: sqlite3.Connection, records: Iterable[FlipperRecord]) -> dict:
-    """Upsert many records in one transaction. Returns insert/update counts."""
+    """Upsert many records in one transaction. Returns insert/update counts.
+
+    One ``last_seen`` is stamped for the whole run, so rows the run touched
+    are exactly the rows sharing the maximum ``last_seen``.
+    """
     inserted = updated = 0
+    now = _utcnow()
     with conn:
         for record in records:
-            if upsert(conn, record):
+            if upsert(conn, record, now):
                 inserted += 1
             else:
                 updated += 1
