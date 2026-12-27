@@ -176,10 +176,26 @@ WHERE subtype IS NULL OR identifier IS NULL
 ORDER BY category, filename;
 ```
 
-Rows here are gaps in the parser, not bad captures — the raw key/value pairs are
-still in `metadata`, so nothing is lost. `.ir` files show up because infrared has no
-single identifier to extract; `.u2f` shows up because `_extract()` has no branch for
-it yet ([#6](https://github.com/juandresrodca/FlipperKit/issues/6)).
+Rows here are not necessarily bad captures — the raw key/value pairs are still in
+`metadata`, so nothing is lost. Some are gaps in the parser: `.ir` files show up
+because infrared has no single identifier to extract. `.u2f` rows are different.
+They carry a subtype (the `Filetype`, which tells the counter, device key and
+certificate key files apart) and no identifier, by design: the only other
+plaintext field is `Data`, which holds the encrypted counter or key material,
+and that is never promoted to an identifier that would land in the index and
+reports. So every `.u2f` row matches this query for good, not because the parser
+failed to label it.
+
+To look only for rows that might be real parser gaps, exclude the categories
+with no identifier by design:
+
+```sql
+SELECT category, filename, path
+FROM records
+WHERE (subtype IS NULL OR identifier IS NULL)
+  AND category NOT IN ('infrared', 'u2f')
+ORDER BY category, filename;
+```
 
 **Anything in `metadata`, without leaving SQL:**
 
