@@ -11,6 +11,15 @@ patch releases will not.
 
 ### Fixed
 
+- **The parser-gap recipe explained `.u2f` rows with a reason that no longer
+  exists.** `docs/recipes.md` said `.u2f` files appear in the "What did the
+  parser fail to label?" query because `_extract()` had no branch for them yet.
+  Since the `u2f` branch landed, they appear because they carry a subtype and
+  deliberately no identifier: the encrypted `Data` is never promoted to an
+  identifier. The note now says so, drops the stale issue reference, and shows
+  how to exclude the by-design categories when hunting real parser gaps
+  ([#40](https://github.com/juandresrodca/FlipperKit/issues/40)).
+
 - **The `.gitignore` missed the report names the docs tell you to write.**
   It covered `report.html` and `report.md`, but not `demo.html` from the
   quick start or `report.json` from the JSON renderer. It now covers those
