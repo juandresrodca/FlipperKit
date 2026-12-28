@@ -186,14 +186,16 @@ and that is never promoted to an identifier that would land in the index and
 reports. So every `.u2f` row matches this query for good, not because the parser
 failed to label it.
 
-To look only for rows that might be real parser gaps, exclude the categories
-with no identifier by design:
+To look only for rows that might be real parser gaps, exclude rows that have no
+identifier by design: infrared, `.u2f`, and sub-GHz `Protocol: RAW` captures,
+which carry a timing sequence in `RAW_Data` rather than a key:
 
 ```sql
 SELECT category, filename, path
 FROM records
 WHERE (subtype IS NULL OR identifier IS NULL)
   AND category NOT IN ('infrared', 'u2f')
+  AND NOT (category = 'subghz' AND subtype = 'RAW')
 ORDER BY category, filename;
 ```
 
