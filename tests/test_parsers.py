@@ -27,6 +27,15 @@ def test_parse_subghz():
     assert rec.metadata["preset"] == "FuriHalSubGhzPresetOok650Async"
 
 
+def test_parse_subghz_raw():
+    rec = parsers.parse_file(FIXTURES / "sample-raw.sub")
+    assert rec.category == "subghz"
+    assert rec.subtype == "RAW"
+    # A RAW capture has no Key field; its timing sequence is not an identifier.
+    assert rec.identifier is None
+    assert rec.frequency == 433_920_000
+
+
 def test_parse_rfid():
     rec = parsers.parse_file(FIXTURES / "sample.rfid")
     assert rec.category == "rfid"
