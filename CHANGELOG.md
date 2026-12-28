@@ -11,6 +11,18 @@ patch releases will not.
 
 ### Fixed
 
+- **The compatibility page asked firmware reporters for a command that does
+  not exist.** `docs/compatibility.md` listed `flipperkit ls` as a caller of
+  `storage list` and asked for the first lines of `flipperkit ls /ext`, but
+  the CLI has no `ls` command and `backup` is `storage list`'s only caller.
+  The table now says so, and the report request asks for `storage list /ext`
+  typed at the Flipper's own CLI, which is the raw transcript that can become
+  a regression test. A new test extracts every `flipperkit ...` invocation
+  from the README and `docs/` and checks the command and its flags against
+  the Typer app, so an invented command fails CI instead of reaching a
+  reporter
+  ([#20](https://github.com/juandresrodca/FlipperKit/issues/20)).
+
 - **The parser-gap recipe explained `.u2f` rows with a reason that no longer
   exists.** `docs/recipes.md` said `.u2f` files appear in the "What did the
   parser fail to label?" query because `_extract()` had no branch for them yet.

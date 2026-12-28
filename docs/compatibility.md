@@ -36,7 +36,7 @@ firmwares are almost entirely outside its surface.
 | Requirement | Used by | Official | Unleashed | Momentum | Xtreme |
 |---|---|---|---|---|---|
 | `device_info` | `flipperkit info` | ✅ | ✅ | ✅ | ✅ |
-| `storage list <path>` | `backup`, `flipperkit ls` | ✅ | ✅ | ✅ | ✅ |
+| `storage list <path>` | `backup` | ✅ | ✅ | ✅ | ✅ |
 | `storage read <path>` | `backup` | ✅ | ✅ | ✅ | ✅ |
 | CLI prompt `>: ` | response framing | ✅ | ✅ | ✅ | ✅ |
 | SD root at `/ext` | `backup --root` default | ✅ | ✅ | ✅ | ✅ |
@@ -148,10 +148,11 @@ flipperkit backup ./test-backup --port <your port> --root /ext/nfc
 ```
 
 …and open an issue with the firmware name and version from `flipperkit info`, whether
-each command worked, and the first few lines of `flipperkit ls /ext` if the listing looks
-wrong. A transcript of raw `storage list` output is even better, because it can become a
-regression test and then nobody needs the hardware again. That is enough to flip a ❌ to
-a ✅, and it is the most useful contribution this repository can receive right now.
+each command worked, and, if the listing looks wrong, the first few lines of
+`storage list /ext` typed at the Flipper's own CLI. That raw transcript is the valuable
+part, because it can become a regression test and then nobody needs the hardware
+again. That is enough to flip a ❌ to a ✅, and it is the most useful contribution this
+repository can receive right now.
 
 ## Related
 
