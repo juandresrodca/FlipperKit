@@ -11,6 +11,12 @@ patch releases will not.
 
 ### Fixed
 
+- **The docs counted five file extensions after `.u2f` became the sixth.**
+  `README.md` and `docs/compatibility.md` now say six, the SD card layout section
+  explains why `.u2f` has no capture-directory row, and a guard test compares the
+  stated count against `EXT_CATEGORY` so the next extension cannot leave the prose
+  behind ([#18](https://github.com/juandresrodca/FlipperKit/issues/18)).
+
 - **The parser-gap recipe explained `.u2f` rows with a reason that no longer
   exists.** `docs/recipes.md` said `.u2f` files appear in the "What did the
   parser fail to label?" query because `_extract()` had no branch for them yet.

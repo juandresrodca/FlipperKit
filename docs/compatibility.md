@@ -5,7 +5,7 @@ answers it in advance: what FlipperKit actually requires of the firmware, which 
 four common firmwares provide it, and — the part most compatibility tables leave out —
 what has and has not been tested.
 
-**Short answer:** FlipperKit uses three CLI commands and five file extensions. All four
+**Short answer:** FlipperKit uses three CLI commands and six file extensions. All four
 firmwares below implement all three commands identically, so FlipperKit is expected to
 work on any of them. None of them has a recorded end-to-end run against hardware —
 [see the tested-status table](#tested-status--read-this-before-quoting-the-table-above).
@@ -80,6 +80,11 @@ everywhere:
 | `/ext/lfrfid` | `.rfid` | ✅ | ✅ | ✅ | ✅ |
 | `/ext/infrared` | `.ir` | ✅ | ✅ | ✅ | ✅ |
 | `/ext/ibutton` | `.ibtn` | ✅ | ✅ | ✅ | ✅ |
+
+`.u2f` has no row here: those files hold firmware U2F counter and key state rather
+than a captured artifact, so there is no capture directory to point `backup --root`
+at. They are still mirrored when they sit under `--root`, and `parse` and `index`
+recognise the extension.
 
 The forks add directories rather than move these: extra applications under
 `/ext/apps`, their own per-app state under `/ext/apps_data`, their own settings files,
